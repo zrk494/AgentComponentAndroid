@@ -1,0 +1,2 @@
+rootProject.name = "agent-android"
+include(":agent-core", ":agent-llm")
