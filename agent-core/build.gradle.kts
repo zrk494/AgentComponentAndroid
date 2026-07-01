@@ -6,6 +6,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit.jupiter)
+    testImplementation(project(":agent-llm"))
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 tasks.test { useJUnitPlatform() }
