@@ -5,31 +5,36 @@ import com.you.agent.core.AgentConfig
 import com.you.agent.core.AgentEvent
 import com.you.agent.core.chat.ChatRequest
 import com.you.agent.core.chat.Message
+import com.you.agent.core.conversation.ConversationStore
 import com.you.agent.core.llm.LlmProvider
 import com.you.agent.core.persona.Persona
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** M1 最小实现: 组装 persona system prompt + 用户输入, 调 LlmProvider 一次, 产出 Answer。 */
+/** M1 最小实现: 组装 persona system prompt + 历史(可选) + 用户输入, 调 LlmProvider 一次, 产出 Answer。 */
 internal class MinimalAgent(
     private val llm: LlmProvider,
     private val persona: Persona,
     private val config: AgentConfig,
+    private val conversation: ConversationStore? = null,
 ) : Agent {
-    override fun run(userInput: String, personaId: String?): Flow<AgentEvent> = flow {
-        val messages = listOf(
-            Message.system(persona.systemPrompt),
-            Message.user(userInput),
-        )
-        val request = ChatRequest(
-            model = llm.modelId,
-            messages = messages,
-            temperature = config.temperature,
-            maxTokens = config.maxTokens,
-        )
+    override fun run(userInput: String, personaId: String?, sessionId: String?): Flow<AgentEvent> = flow {
+        val history = conversation?.let { store -> sessionId?.let { store.load(it) } } ?: emptyList()
+        val messages = mutableListOf<Message>()
+        messages.add(Message.system(persona.systemPrompt))
+        messages.addAll(history)
+        val historyEnd = messages.size
+        messages.add(Message.user(userInput))
         try {
-            val response = llm.chat(request)
+            val response = llm.chat(ChatRequest(
+                model = llm.modelId,
+                messages = messages.toList(),
+                temperature = config.temperature,
+                maxTokens = config.maxTokens,
+            ))
             emit(AgentEvent.Answer(response.content))
+            messages.add(Message.assistant(response.content))
+            conversation?.let { store -> sessionId?.let { store.append(it, messages.drop(historyEnd)) } }
         } catch (t: Throwable) {
             emit(AgentEvent.Error(t))
         }
