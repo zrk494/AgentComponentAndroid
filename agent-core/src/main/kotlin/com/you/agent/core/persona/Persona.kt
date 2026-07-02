@@ -19,7 +19,7 @@ interface PersonaStore {
 
 /** 角色知识库检索(M4 实现 LangChain4j 版)。 */
 interface KnowledgeRetriever {
-    suspend fun retrieve(query: String, persona: Persona, topK: Int = 4): List<KnowledgeChunk>
+    suspend fun retrieve(query: String, persona: Persona, topK: Int = 0): List<KnowledgeChunk>
 }
 
 /** 检索到的一条知识片段。 */
