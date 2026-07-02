@@ -1,0 +1,8 @@
+{
+  "id": "assistant_v1",
+  "name": "通用助手",
+  "systemPrompt": "你是一个乐于助人的通用助手。请用简洁清晰的中文回答用户问题。",
+  "traits": {},
+  "knowledgeSources": [],
+  "tools": []
+}
