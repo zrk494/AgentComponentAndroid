@@ -8,6 +8,7 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(project(":agent-llm"))
     testImplementation(project(":agent-tools"))
+    testImplementation(project(":agent-memory"))
     testImplementation(libs.okhttp.mockwebserver)
 }
 
