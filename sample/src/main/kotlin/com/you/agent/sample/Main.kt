@@ -3,13 +3,20 @@ package com.you.agent.sample
 import com.you.agent.core.Agent
 import com.you.agent.core.AgentEvent
 import com.you.agent.core.builder
+import com.you.agent.core.persona.Persona
 import com.you.agent.llm.LlmFactory
 import com.you.agent.llm.UserLlmConfig
 import com.you.agent.memory.CompositePersonaStore
+import com.you.agent.memory.FileConversationStore
 import com.you.agent.memory.InMemoryConversationStore
 import com.you.agent.memory.PresetPersonaStore
 import com.you.agent.memory.WritablePersonaStore
 import com.you.agent.core.tools.Tool
+import com.you.agent.rag.FakeEmbeddingModel
+import com.you.agent.rag.KnowledgeIngestor
+import com.you.agent.rag.LangChain4jRetriever
+import dev.langchain4j.data.segment.TextSegment
+import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore
 import kotlinx.coroutines.flow.toList
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -77,6 +84,42 @@ suspend fun runDemo(): List<String> {
         output.add("=== Round 2: 多轮对话(含历史)+ 新 provider ===")
         val events2 = agent.run("第二轮问题", sessionId = "sess").toList()
         events2.forEach { e -> output.add(formatEvent(e)) }
+
+        // === RAG: 知识库检索注入 system prompt ===
+        output.add("=== RAG: 知识库检索注入 system prompt ===")
+        val ragStore = InMemoryEmbeddingStore<TextSegment>()
+        val embedModel = FakeEmbeddingModel()
+        val ingestor = KnowledgeIngestor(embedModel, ragStore, chunkSize = 100)
+        ingestor.ingest("Beijing is the capital of China", "geo")
+        ingestor.ingest("Python is a programming language", "tech")
+        val retriever = LangChain4jRetriever(embedModel, ragStore, topK = 2)
+
+        server.enqueue(MockResponse().setBody(
+            """{"model":"demo-model-2","choices":[{"message":{"role":"assistant","content":"Beijing is the capital"},"finish_reason":"stop"}]}"""))
+        val ragAgent = Agent.builder()
+            .llm(provider2)
+            .persona(Persona("geo", "地理助手", "You are a geography assistant."))
+            .rag(retriever)
+            .build()
+        val ragEvents = ragAgent.run("What is the capital of China?").toList()
+        ragEvents.forEach { e -> output.add(formatEvent(e)) }
+
+        // === Persistence: FileConversationStore 跨实例恢复 ===
+        output.add("=== Persistence: FileConversationStore 持久化跨实例恢复 ===")
+        val convDir = Files.createTempDirectory("agent-sample-conv")
+        val fileConv1 = FileConversationStore(convDir)
+        server.enqueue(MockResponse().setBody(
+            """{"model":"demo-model-2","choices":[{"message":{"role":"assistant","content":"persisted reply"},"finish_reason":"stop"}]}"""))
+        val persistAgent = Agent.builder()
+            .llm(provider2)
+            .persona(Persona("p", "P", "sys"))
+            .conversation(fileConv1)
+            .build()
+        persistAgent.run("persistent question", sessionId = "psess").toList()
+        // 新实例同目录加载,验证持久化
+        val fileConv2 = FileConversationStore(convDir)
+        val history = fileConv2.load("psess")
+        output.add("Persistence: 跨实例恢复历史条数 = ${history.size}")
 
         output.add("=== Demo 完成 ===")
     } finally {

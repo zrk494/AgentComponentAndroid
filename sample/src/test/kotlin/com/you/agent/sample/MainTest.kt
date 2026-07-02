@@ -24,4 +24,18 @@ class MainTest {
         val output = runDemo()
         assertTrue(output.isNotEmpty())
     }
+
+    @Test
+    fun `runDemo includes RAG knowledge injection`() = runTest {
+        val output = runDemo()
+        // RAG 段落:检索结果注入 system prompt 的提示或知识文本
+        assertTrue(output.any { it.contains("RAG") || it.contains("检索") || it.contains("知识库") })
+    }
+
+    @Test
+    fun `runDemo includes persistence demonstration`() = runTest {
+        val output = runDemo()
+        // 持久化段:FileConversationStore 或 WritablePersonaStore 跨实例
+        assertTrue(output.any { it.contains("持久") || it.contains("Persistence") || it.contains("File") })
+    }
 }

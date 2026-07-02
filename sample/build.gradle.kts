@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":agent-tools"))
     implementation(project(":agent-memory"))
     implementation(project(":agent-rag"))
+    implementation(libs.langchain4j.core)
+    implementation(libs.langchain4j)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)
     implementation(libs.okhttp.mockwebserver)
