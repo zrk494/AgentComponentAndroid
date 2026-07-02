@@ -9,6 +9,9 @@ dependencies {
     testImplementation(project(":agent-llm"))
     testImplementation(project(":agent-tools"))
     testImplementation(project(":agent-memory"))
+    testImplementation(project(":agent-rag"))
+    testImplementation(libs.langchain4j)
+    testImplementation(libs.langchain4j.core)
     testImplementation(libs.okhttp.mockwebserver)
 }
 
