@@ -1,6 +1,7 @@
 package com.you.agent.core
 
 import com.you.agent.core.internal.MinimalAgent
+import com.you.agent.core.internal.ReActAgent
 import com.you.agent.core.llm.LlmProvider
 import com.you.agent.core.persona.KnowledgeRetriever
 import com.you.agent.core.persona.Persona
@@ -27,7 +28,11 @@ class AgentBuilder {
     fun build(): Agent {
         val provider = llm
             ?: error("Agent requires an LlmProvider. 未配置 LLM 时绝不静默使用默认 Provider。")
-        return MinimalAgent(llm = provider, persona = persona, config = config)
+        return if (tools.isNotEmpty()) {
+            ReActAgent(llm = provider, persona = persona, tools = tools, config = config)
+        } else {
+            MinimalAgent(llm = provider, persona = persona, config = config)
+        }
     }
 
     companion object {
