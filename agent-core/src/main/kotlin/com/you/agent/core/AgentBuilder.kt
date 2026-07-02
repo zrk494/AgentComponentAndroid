@@ -32,9 +32,11 @@ class AgentBuilder {
         val provider = llm
             ?: error("Agent requires an LlmProvider. 未配置 LLM 时绝不静默使用默认 Provider。")
         return if (tools.isNotEmpty()) {
-            ReActAgent(llm = provider, persona = persona, tools = tools, config = config, conversation = conversation)
+            ReActAgent(llm = provider, persona = persona, tools = tools, config = config,
+                conversation = conversation, retriever = retriever)
         } else {
-            MinimalAgent(llm = provider, persona = persona, config = config, conversation = conversation)
+            MinimalAgent(llm = provider, persona = persona, config = config,
+                conversation = conversation, retriever = retriever)
         }
     }
 
