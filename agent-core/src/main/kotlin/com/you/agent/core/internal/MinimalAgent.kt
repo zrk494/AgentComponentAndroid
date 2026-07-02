@@ -12,15 +12,17 @@ import com.you.agent.core.persona.Persona
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** M1 最小实现: 组装 persona system prompt + 历史(可选) + 用户输入, 调 LlmProvider 一次, 产出 Answer。 */
+/** M1 最小实现: 组装 persona system prompt + 历史(可选) + 用户输入, 调 LlmProvider 一次, 产出 Answer。
+ *  M6: llm 改 @Volatile var,reconfigure 可运行时切换 provider;run 开头快照 currentLlm,整个 run 用快照。 */
 internal class MinimalAgent(
-    private val llm: LlmProvider,
+    @Volatile private var llm: LlmProvider,
     private val persona: Persona,
     private val config: AgentConfig,
     private val conversation: ConversationStore? = null,
     private val retriever: KnowledgeRetriever? = null,
 ) : Agent {
     override fun run(userInput: String, personaId: String?, sessionId: String?): Flow<AgentEvent> = flow {
+        val currentLlm = llm // 快照:整个 run 用此 provider,reconfigure 不影响当前 run
         val history = conversation?.let { store -> sessionId?.let { store.load(it) } } ?: emptyList()
         val systemPrompt = enhanceSystemPrompt(userInput)
         val messages = mutableListOf<Message>()
@@ -29,8 +31,8 @@ internal class MinimalAgent(
         val historyEnd = messages.size
         messages.add(Message.user(userInput))
         try {
-            val response = llm.chat(ChatRequest(
-                model = llm.modelId,
+            val response = currentLlm.chat(ChatRequest(
+                model = currentLlm.modelId,
                 messages = messages.toList(),
                 temperature = config.temperature,
                 maxTokens = config.maxTokens,
@@ -41,6 +43,10 @@ internal class MinimalAgent(
         } catch (t: Throwable) {
             emit(AgentEvent.Error(t))
         }
+    }
+
+    override fun reconfigure(provider: LlmProvider) {
+        llm = provider
     }
 
     private suspend fun enhanceSystemPrompt(userInput: String): String {

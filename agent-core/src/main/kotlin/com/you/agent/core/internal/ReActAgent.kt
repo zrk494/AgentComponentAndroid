@@ -19,9 +19,10 @@ import kotlinx.coroutines.flow.flow
  * 直到 LLM 返回纯文本 Answer 或达 maxSteps。
  * M3: 可选注入 ConversationStore,按 sessionId 加载历史拼到 system 后、user 前;run 结束 append 本轮新增。
  * M4: 可选注入 KnowledgeRetriever,每轮 ReAct 循环按当前 query 检索并增强 system prompt。
+ * M6: llm 改 @Volatile var,reconfigure 可运行时切换 provider;run 开头快照 currentLlm,整个 run 用快照。
  */
 internal class ReActAgent(
-    private val llm: LlmProvider,
+    @Volatile private var llm: LlmProvider,
     private val persona: Persona,
     private val tools: List<Tool>,
     private val config: AgentConfig,
@@ -29,6 +30,7 @@ internal class ReActAgent(
     private val retriever: KnowledgeRetriever? = null,
 ) : Agent {
     override fun run(userInput: String, personaId: String?, sessionId: String?): Flow<AgentEvent> = flow {
+        val currentLlm = llm // 快照:整个 run 用此 provider,reconfigure 不影响当前 run
         val history = conversation?.let { store -> sessionId?.let { store.load(it) } } ?: emptyList()
         val registry = MapToolRegistry().also { reg -> tools.forEach { reg.register(it) } }
         val declarations = tools.map { it.toDeclaration() }
@@ -42,8 +44,8 @@ internal class ReActAgent(
                 // 每轮重新检索注入(基于当前最后一条 user 消息的上下文)
                 val systemPrompt = enhanceSystemPrompt(currentQuery(messages))
                 messages[0] = Message.system(systemPrompt)
-                val resp = llm.chat(ChatRequest(
-                    model = llm.modelId,
+                val resp = currentLlm.chat(ChatRequest(
+                    model = currentLlm.modelId,
                     messages = messages.toList(),
                     temperature = config.temperature,
                     maxTokens = config.maxTokens,
@@ -75,6 +77,10 @@ internal class ReActAgent(
         } catch (t: Throwable) {
             emit(AgentEvent.Error(t))
         }
+    }
+
+    override fun reconfigure(provider: LlmProvider) {
+        llm = provider
     }
 
     private suspend fun enhanceSystemPrompt(query: String): String {
