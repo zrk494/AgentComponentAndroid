@@ -2,6 +2,7 @@ package com.you.agent.llm.internal
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class OpenAiChatRequest(
@@ -10,12 +11,42 @@ data class OpenAiChatRequest(
     val temperature: Double? = null,
     @SerialName("max_tokens") val maxTokens: Int? = null,
     val stream: Boolean = false,
+    val tools: List<OpenAiTool>? = null,
+    @SerialName("tool_choice") val toolChoice: String? = null,
+)
+
+@Serializable
+data class OpenAiTool(
+    val type: String = "function",
+    val function: OpenAiFunctionDecl,
+)
+
+@Serializable
+data class OpenAiFunctionDecl(
+    val name: String,
+    val description: String,
+    val parameters: JsonElement,
 )
 
 @Serializable
 data class OpenAiMessage(
     val role: String,
-    val content: String,
+    val content: String? = null,
+    @SerialName("tool_calls") val toolCalls: List<OpenAiToolCall>? = null,
+    @SerialName("tool_call_id") val toolCallId: String? = null,
+)
+
+@Serializable
+data class OpenAiToolCall(
+    val id: String,
+    val type: String = "function",
+    val function: OpenAiToolCallFunction,
+)
+
+@Serializable
+data class OpenAiToolCallFunction(
+    val name: String,
+    val arguments: String,
 )
 
 @Serializable
