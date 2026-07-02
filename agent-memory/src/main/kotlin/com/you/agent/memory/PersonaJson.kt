@@ -23,3 +23,12 @@ internal fun PersonaJson.toPersona(): Persona = Persona(
     knowledgeSources = knowledgeSources,
     tools = tools,
 )
+
+internal fun Persona.toPersonaJson(): PersonaJson = PersonaJson(
+    id = id,
+    name = name,
+    systemPrompt = systemPrompt,
+    traits = traits,
+    knowledgeSources = knowledgeSources,
+    tools = tools,
+)
