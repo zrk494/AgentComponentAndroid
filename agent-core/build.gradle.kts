@@ -7,6 +7,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit.jupiter)
     testImplementation(project(":agent-llm"))
+    testImplementation(project(":agent-tools"))
     testImplementation(libs.okhttp.mockwebserver)
 }
 
